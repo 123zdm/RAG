@@ -1,0 +1,10 @@
+[
+  {
+    "query": "春天穿什么颜色的衣服？",
+    "relevant_sources": ["颜色选择.txt"]
+  },
+  {
+    "query": "我体重100斤，尺码推荐",
+    "relevant_sources": ["尺码推荐.txt"]
+  }
+]

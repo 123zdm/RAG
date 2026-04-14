@@ -1,5 +1,4 @@
 from langchain_chroma import Chroma
-from openai.types import embedding
 
 import config_data
 
@@ -20,10 +19,18 @@ class VectorStoreService(object):
         返回向量检索器，方便加入chain
         :return:
         """
-        return self.vector_store.as_retriever(search_kwargs={"k": config_data.similarity_threshold})
+        k = config_data.retrieve_top_k
+        if config_data.use_mmr:
+            return self.vector_store.as_retriever(
+                search_type="mmr",
+                search_kwargs={"k": k, "fetch_k": max(k, config_data.mmr_fetch_k)},
+            )
+        return self.vector_store.as_retriever(search_kwargs={"k": k})
 
 if __name__ == '__main__':
     from langchain_community.embeddings import DashScopeEmbeddings
-    retriever = VectorStoreService(DashScopeEmbeddings(model='text-embedding-v4')).get_retriever()
+    retriever = VectorStoreService(
+        DashScopeEmbeddings(model=config_data.embedding_model_name)
+    ).get_retriever()
     res = retriever.invoke("我的体重100斤，尺码推荐")
     print(res)

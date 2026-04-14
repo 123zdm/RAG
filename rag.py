@@ -9,14 +9,6 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_community.chat_models.tongyi import ChatTongyi
 
 
-def print_prompt(prompt):
-    print("="*20)
-    print(prompt.to_string())
-    print("="*20)
-
-    return prompt
-
-
 class RagService(object):
     def __init__(self):
 
@@ -27,7 +19,8 @@ class RagService(object):
         self.prompt_template = ChatPromptTemplate.from_messages(
             [
                 ("system", "以我提供的已知参考资料为主，"
-                 "简洁和专业的回答用户问题。参考资料:{context}。"),
+                 "简洁、专业地回答用户问题。参考资料:{context}。"
+                 "若参考资料中没有相关信息，请说明无法从知识库找到对应内容，不要猜测或编造。"),
                 ("system", "并且我提供用户的对话历史记录，如下："),
                 MessagesPlaceholder("history"),
                 ("user", "请回答用户提问：{input}")
@@ -63,11 +56,26 @@ class RagService(object):
             new_value["history"] = value["input"]["history"]
             return new_value
 
+        prompt_step = self.prompt_template
+        if getattr(config, "debug_print_prompt", False):
+
+            def _print_prompt(prompt):
+                print("=" * 20)
+                print(prompt.to_string())
+                print("=" * 20)
+                return prompt
+
+            prompt_step = self.prompt_template | RunnableLambda(_print_prompt)
+
         chain = (
             {
                 "input": RunnablePassthrough(),
                 "context": RunnableLambda(format_for_retriever) | retriever | format_document
-            } | RunnableLambda(format_for_prompt_template) | self.prompt_template | print_prompt | self.chat_model | StrOutputParser()
+            }
+            | RunnableLambda(format_for_prompt_template)
+            | prompt_step
+            | self.chat_model
+            | StrOutputParser()
         )
 
         conversation_chain = RunnableWithMessageHistory(
@@ -81,12 +89,24 @@ class RagService(object):
 
 
 if __name__ == '__main__':
+    import sys
+
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+
     # session_id配置
     session_config = {
         "configurable": {
             "session_id": "user_001"
         }
     }
-    # res = RagService().chain.invoke({"input": "我体重 100 斤, 身高155cm，尺码推荐"}, session_config)
-    res = RagService().chain.invoke({"input": "春天穿什么颜色的衣服？"}, session_config)
-    print(res)
+    print("正在初始化 RAG 并调用模型，请稍候…", flush=True)
+    try:
+        # res = RagService().chain.invoke({"input": "我体重 100 斤, 身高155cm，尺码推荐"}, session_config)
+        res = RagService().chain.invoke({"input": "春天穿什么颜色的衣服？"}, session_config)
+        print(res)
+    except Exception as e:
+        print(f"运行出错: {e}", file=sys.stderr, flush=True)
+        raise
